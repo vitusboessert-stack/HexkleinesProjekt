@@ -153,6 +153,42 @@ export const DEFAULT_FINANCE_STATE: FinanceState = {
       date: '2026-10-05',
     },
   ],
+  recurringRules: [
+    {
+      id: 'rec-gym',
+      title: 'Fitnessstudio',
+      amount: 20.0,
+      kind: 'expense',
+      frequency: 'monthly',
+      category: 'Abos & Verträge',
+      assetId: 'acc-giro',
+      nextDate: '2026-12-01',
+      active: true,
+    },
+    {
+      id: 'rec-oma',
+      title: 'Geld von Oma',
+      amount: 50.0,
+      kind: 'income',
+      frequency: 'weekly',
+      category: 'Nebeneinkünfte',
+      assetId: 'cash-wallet',
+      nextDate: '2026-12-04',
+      active: true,
+    },
+    {
+      id: 'rec-sparplan',
+      title: 'Monatlicher Sparplan',
+      amount: 250.0,
+      kind: 'sparplan',
+      frequency: 'monthly',
+      category: 'Sparen & Anlage',
+      assetId: 'acc-giro',
+      targetAssetId: 'acc-tagesgeld',
+      nextDate: '2026-12-01',
+      active: true,
+    },
+  ],
 };
 
 export const EMPTY_FINANCE_STATE: FinanceState = {
@@ -174,4 +210,5 @@ export const EMPTY_FINANCE_STATE: FinanceState = {
     },
   ],
   transactions: [],
+  recurringRules: [],
 };

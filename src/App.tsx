@@ -5,8 +5,6 @@ import {
   Landmark,
   LayoutGrid,
   Plus,
-  RotateCcw,
-  Trash2,
 } from 'lucide-react';
 import { AccountsAndCashPanel } from './components/AccountsAndCashPanel';
 import { AssetModal } from './components/AssetModal';
@@ -15,31 +13,41 @@ import { DeutscheBalanceHero } from './components/DeutscheBalanceHero';
 import { LedgerPanel } from './components/LedgerPanel';
 import { OverviewSummary } from './components/OverviewSummary';
 import { TransactionModal } from './components/TransactionModal';
-import { DEFAULT_FINANCE_STATE, EMPTY_FINANCE_STATE } from './data/defaultData';
+import { DEFAULT_FINANCE_STATE } from './data/defaultData';
 import {
   AccountAsset,
   AssetKind,
   BalanceViewMode,
   FinanceState,
   NavSection,
+  RecurringRule,
   Transaction,
 } from './types/finance';
 import { getTodayISO } from './utils/format';
+import { executeRuleNow, processDueRecurringRules } from './utils/recurring';
 
 const STORAGE_KEY = 'finanzstand_state_v1';
 
 function loadInitialState(): FinanceState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_FINANCE_STATE;
-    const parsed = JSON.parse(raw) as FinanceState;
+    if (!raw) return processDueRecurringRules(DEFAULT_FINANCE_STATE);
+    const parsed = JSON.parse(raw) as Partial<FinanceState>;
     if (Array.isArray(parsed.assets) && Array.isArray(parsed.transactions)) {
-      return parsed;
+      const normalized: FinanceState = {
+        assets: parsed.assets,
+        transactions: parsed.transactions,
+        recurringRules: Array.isArray(parsed.recurringRules)
+          ? parsed.recurringRules
+          : DEFAULT_FINANCE_STATE.recurringRules,
+        privacyMode: Boolean(parsed.privacyMode),
+      };
+      return processDueRecurringRules(normalized);
     }
   } catch {
     // Fallback cleanly to default state
   }
-  return DEFAULT_FINANCE_STATE;
+  return processDueRecurringRules(DEFAULT_FINANCE_STATE);
 }
 
 export default function App() {
@@ -52,13 +60,11 @@ export default function App() {
   // Modals
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
 
   const [assetModalOpen, setAssetModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<AccountAsset | null>(null);
   const [defaultAssetKind, setDefaultAssetKind] = useState<AssetKind>('bank');
-
-  // Inline confirmation for reset
-  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     try {
@@ -96,11 +102,19 @@ export default function App() {
 
   const handleOpenNewTx = () => {
     setEditingTx(null);
+    setEditingRule(null);
     setTxModalOpen(true);
   };
 
   const handleOpenEditTx = (tx: Transaction) => {
+    setEditingRule(null);
     setEditingTx(tx);
+    setTxModalOpen(true);
+  };
+
+  const handleOpenEditRule = (rule: RecurringRule) => {
+    setEditingTx(null);
+    setEditingRule(rule);
     setTxModalOpen(true);
   };
 
@@ -183,6 +197,38 @@ export default function App() {
     });
   };
 
+  const handleSaveRule = (
+    data: Omit<RecurringRule, 'id'>,
+    id?: string
+  ) => {
+    setState((prev) => {
+      const nextRules = id
+        ? prev.recurringRules.map((r) => (r.id === id ? { ...data, id } : r))
+        : [
+            {
+              ...data,
+              id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            },
+            ...prev.recurringRules,
+          ];
+      return processDueRecurringRules({
+        ...prev,
+        recurringRules: nextRules,
+      });
+    });
+  };
+
+  const handleDeleteRule = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      recurringRules: prev.recurringRules.filter((r) => r.id !== id),
+    }));
+  };
+
+  const handleExecuteRuleNow = (ruleId: string) => {
+    setState((prev) => executeRuleNow(prev, ruleId));
+  };
+
   const handleOpenAddAsset = (kind: AssetKind) => {
     setEditingAsset(null);
     setDefaultAssetKind(kind);
@@ -227,18 +273,6 @@ export default function App() {
     }));
   };
 
-  const handleResetEmpty = () => {
-    setState(EMPTY_FINANCE_STATE);
-    setSelectedMonth('all');
-    setConfirmClear(false);
-  };
-
-  const handleLoadDemo = () => {
-    setState(DEFAULT_FINANCE_STATE);
-    setSelectedMonth('all');
-    setConfirmClear(false);
-  };
-
   const navItems: {
     id: NavSection;
     label: string;
@@ -252,7 +286,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#05070B] text-slate-100 pb-24">
-      {/* Ultra-minimalist Top Bar: Uploaded Logo + Finanzstand on left, + Buchung on right */}
+      {/* Ultra-minimalist Top Bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#05070B]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <button
@@ -327,12 +361,15 @@ export default function App() {
         {activeNav === 'ein_aus' && (
           <LedgerPanel
             transactions={state.transactions}
+            recurringRules={state.recurringRules}
             assets={state.assets}
             selectedMonth={selectedMonth}
             onChangeMonth={setSelectedMonth}
             privacyMode={state.privacyMode}
             onAddTransaction={handleOpenNewTx}
             onEditTransaction={handleOpenEditTx}
+            onEditRule={handleOpenEditRule}
+            onExecuteRuleNow={handleExecuteRuleNow}
           />
         )}
 
@@ -353,54 +390,9 @@ export default function App() {
             detailed
           />
         )}
-
-        {/* Quiet Utility Footer */}
-        <footer className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/[0.06] pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>Lokal gespeichert</p>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={handleLoadDemo}
-              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200 transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Beispieldaten laden</span>
-            </button>
-
-            {!confirmClear ? (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-300 transition-colors"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Bei 0,00 € starten</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="text-rose-300">Wirklich leeren?</span>
-                <button
-                  type="button"
-                  onClick={handleResetEmpty}
-                  className="font-semibold text-rose-400 hover:text-rose-300"
-                >
-                  Ja, zurücksetzen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(false)}
-                  className="text-slate-400 hover:text-white"
-                >
-                  Abbrechen
-                </button>
-              </div>
-            )}
-          </div>
-        </footer>
       </main>
 
-      {/* Fixed Bottom Task Bar across all viewports */}
+      {/* Fixed Bottom Task Bar */}
       <nav
         aria-label="Task Bar"
         className="fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.08] bg-[#060B18]/95 backdrop-blur-md"
@@ -432,10 +424,13 @@ export default function App() {
       <TransactionModal
         isOpen={txModalOpen}
         editingTransaction={editingTx}
+        editingRule={editingRule}
         assets={state.assets}
         onClose={() => setTxModalOpen(false)}
-        onSave={handleSaveTx}
-        onDelete={handleDeleteTx}
+        onSaveTransaction={handleSaveTx}
+        onDeleteTransaction={handleDeleteTx}
+        onSaveRule={handleSaveRule}
+        onDeleteRule={handleDeleteRule}
       />
 
       <AssetModal

@@ -145,7 +145,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
               }
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-[#040712] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-[#040712] px-3.5 text-base text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
             />
           </div>
 
@@ -162,7 +162,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
               inputMode="decimal"
               value={balanceInput}
               onChange={(e) => setBalanceInput(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-[#040712] px-3.5 text-sm font-semibold text-white tabular-nums focus:border-[#3B82F6] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-[#040712] px-3.5 text-base font-semibold text-white tabular-nums focus:border-[#3B82F6] focus:outline-none"
             />
 
             <div className="mt-2.5 flex flex-wrap gap-1.5">

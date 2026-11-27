@@ -3,39 +3,51 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Play,
   Plus,
+  Repeat,
   Search,
 } from 'lucide-react';
 import {
   AccountAsset,
+  RecurringRule,
   Transaction,
   TransactionCategory,
 } from '../types/finance';
 import { CATEGORY_VISUALS } from '../utils/categoryMeta';
 import { formatEUR, formatShortDate } from '../utils/format';
+import { FREQUENCY_LABELS } from '../utils/recurring';
 import { CategoryDonutChart, DonutCategoryItem } from './CategoryDonutChart';
 
 interface LedgerPanelProps {
   transactions: Transaction[];
+  recurringRules: RecurringRule[];
   assets: AccountAsset[];
   selectedMonth: string;
   onChangeMonth: (month: string) => void;
   privacyMode: boolean;
   onAddTransaction: () => void;
   onEditTransaction: (tx: Transaction) => void;
+  onEditRule: (rule: RecurringRule) => void;
+  onExecuteRuleNow: (ruleId: string) => void;
 }
 
 export const LedgerPanel: React.FC<LedgerPanelProps> = ({
   transactions,
+  recurringRules,
   assets,
   selectedMonth,
   onChangeMonth,
   privacyMode,
   onAddTransaction,
   onEditTransaction,
+  onEditRule,
+  onExecuteRuleNow,
 }) => {
   const [typeFilter, setTypeFilter] = useState<'expense' | 'income'>('expense');
-  const [viewTab, setViewTab] = useState<'kategorien' | 'buchungen'>('kategorien');
+  const [viewTab, setViewTab] = useState<'kategorien' | 'buchungen' | 'repetitiv'>(
+    'kategorien'
+  );
   const [selectedCategory, setSelectedCategory] =
     useState<TransactionCategory | null>(null);
   const [sourceFilter, setSourceFilter] = useState<'all' | 'bank' | 'cash'>('all');
@@ -47,7 +59,6 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
     return map;
   }, [assets]);
 
-  // Sorted oldest -> newest for < > stepper
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
     for (const tx of transactions) {
@@ -92,7 +103,6 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
     }
   };
 
-  // Transactions matching Type + Month + Source
   const scopedTransactions = useMemo(() => {
     return [...transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -114,7 +124,6 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
     [scopedTransactions]
   );
 
-  // Donut + Category Summary Items
   const categoryItems: DonutCategoryItem[] = useMemo(() => {
     const map = new Map<TransactionCategory, number>();
     for (const tx of scopedTransactions) {
@@ -129,7 +138,6 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
       }));
   }, [scopedTransactions, totalScoped]);
 
-  // Individual transactions (additionally filtered by selectedCategory + searchQuery)
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return scopedTransactions.filter((tx) => {
@@ -172,7 +180,7 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Controls: Ausgaben / Einnahmen + Kategorien / Buchungen */}
+      {/* Top Controls: Ausgaben / Einnahmen + Kategorien / Buchungen / Repetitiv */}
       <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
         <div
           role="tablist"
@@ -224,7 +232,7 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
               role="tab"
               aria-selected={viewTab === 'kategorien'}
               onClick={() => setViewTab('kategorien')}
-              className={`min-h-[36px] rounded-lg px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 viewTab === 'kategorien'
                   ? 'bg-[#132663] text-white'
                   : 'text-slate-400 hover:text-slate-200'
@@ -237,13 +245,26 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
               role="tab"
               aria-selected={viewTab === 'buchungen'}
               onClick={() => setViewTab('buchungen')}
-              className={`min-h-[36px] rounded-lg px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 viewTab === 'buchungen'
                   ? 'bg-[#132663] text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               Buchungen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === 'repetitiv'}
+              onClick={() => setViewTab('repetitiv')}
+              className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                viewTab === 'repetitiv'
+                  ? 'bg-[#132663] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Repetitiv
             </button>
           </div>
 
@@ -260,9 +281,9 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
         </div>
       </div>
 
-      {/* Main Layout: Donut Graphic + Month Stepper on Left, List on Right */}
+      {/* Main Layout */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Donut Card + Month Stepper (matches reference graphic) */}
+        {/* Donut Card + Month Stepper */}
         <section className="rounded-2xl border border-white/[0.07] bg-[#070C1A] p-6 lg:col-span-5">
           <CategoryDonutChart
             items={categoryItems}
@@ -276,7 +297,6 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
             privacyMode={privacyMode}
           />
 
-          {/* Clean Month Stepper: < November 2026 > */}
           <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-4">
             <button
               type="button"
@@ -319,9 +339,9 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
           </div>
         </section>
 
-        {/* Right Column: Category Breakdown OR Individual Transactions */}
+        {/* Right Column */}
         <section className="rounded-2xl border border-white/[0.07] bg-[#070C1A] lg:col-span-7">
-          {viewTab === 'kategorien' ? (
+          {viewTab === 'kategorien' && (
             <>
               <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
                 <h2 className="text-sm font-semibold text-white">
@@ -335,7 +355,7 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
                   onChange={(e) =>
                     setSourceFilter(e.target.value as 'all' | 'bank' | 'cash')
                   }
-                  className="h-8 rounded-lg border border-white/10 bg-[#050814] px-2.5 text-xs text-slate-200 focus:border-[#3B82F6] focus:outline-none"
+                  className="h-9 rounded-lg border border-white/10 bg-[#050814] px-2.5 text-base sm:text-xs text-slate-200 focus:border-[#3B82F6] focus:outline-none"
                 >
                   <option value="all">Alle Quellen</option>
                   <option value="bank">Nur Konto</option>
@@ -403,7 +423,9 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
                 </ul>
               )}
             </>
-          ) : (
+          )}
+
+          {viewTab === 'buchungen' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5">
                 <div className="relative flex-1 min-w-[180px]">
@@ -414,7 +436,7 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buchungen suchen..."
                     aria-label="Buchungen suchen"
-                    className="h-9 w-full rounded-lg border border-white/10 bg-[#050814] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#050814] pr-3 pl-9 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
                   />
                 </div>
 
@@ -435,7 +457,7 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
                     onChange={(e) =>
                       setSourceFilter(e.target.value as 'all' | 'bank' | 'cash')
                     }
-                    className="h-9 rounded-lg border border-white/10 bg-[#050814] px-2.5 text-xs text-slate-200 focus:border-[#3B82F6] focus:outline-none"
+                    className="h-10 rounded-lg border border-white/10 bg-[#050814] px-2.5 text-base sm:text-xs text-slate-200 focus:border-[#3B82F6] focus:outline-none"
                   >
                     <option value="all">Alle Quellen</option>
                     <option value="bank">Nur Konto</option>
@@ -502,6 +524,136 @@ export const LedgerPanel: React.FC<LedgerPanelProps> = ({
                                 : `- ${formatEUR(tx.amount)}`}
                           </span>
                         </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+
+          {viewTab === 'repetitiv' && (
+            <>
+              <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-white">
+                    Wiederkehrende Buchungen & Sparpläne
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Automatische Abbuchungen, Einnahmen und Sparplan-Abrechnungen
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onAddTransaction}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1D3B94] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#254EC4] whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Neu</span>
+                </button>
+              </div>
+
+              {recurringRules.length === 0 ? (
+                <div className="px-5 py-12 text-center">
+                  <p className="text-sm text-slate-400">
+                    Noch keine Daueraufträge oder Sparpläne angelegt.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onAddTransaction}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1D3B94] px-4 py-2 text-xs font-medium text-white hover:bg-[#254EC4]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Dauerauftrag / Sparplan erstellen</span>
+                  </button>
+                </div>
+              ) : (
+                <ul className="divide-y divide-white/[0.05]">
+                  {recurringRules.map((rule) => {
+                    const source = assetMap.get(rule.assetId);
+                    const target = rule.targetAssetId
+                      ? assetMap.get(rule.targetAssetId)
+                      : null;
+                    const visual = CATEGORY_VISUALS[rule.category];
+                    const Icon = visual.icon;
+                    const isIncome = rule.kind === 'income';
+                    const isSparplan = rule.kind === 'sparplan';
+
+                    return (
+                      <li
+                        key={rule.id}
+                        className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[#0B1228]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onEditRule(rule)}
+                          className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                        >
+                          <span
+                            style={{ backgroundColor: visual.color }}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${
+                              !rule.active ? 'opacity-40' : ''
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p
+                                className={`truncate text-sm font-medium ${
+                                  rule.active ? 'text-slate-100' : 'text-slate-500'
+                                }`}
+                              >
+                                {isSparplan ? `Sparplan: ${rule.title}` : rule.title}
+                              </p>
+                              {!rule.active && (
+                                <span className="text-[11px] text-slate-500">
+                                  · Pausiert
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-slate-400">
+                              <Repeat className="mr-1 inline h-3 w-3 text-[#60A5FA]" />
+                              {FREQUENCY_LABELS[rule.frequency]} ·{' '}
+                              {source?.name ?? 'Konto'}
+                              {target ? ` → ${target.name}` : ''} · Nächste:{' '}
+                              {formatShortDate(rule.nextDate)}
+                            </p>
+                          </div>
+                        </button>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span
+                            className={`text-sm font-semibold tabular-nums ${
+                              isIncome
+                                ? 'text-emerald-400'
+                                : isSparplan
+                                  ? 'text-[#60A5FA]'
+                                  : 'text-slate-100'
+                            }`}
+                          >
+                            {privacyMode
+                              ? '••••••'
+                              : isIncome
+                                ? formatEUR(rule.amount, true)
+                                : `- ${formatEUR(rule.amount)}`}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => onExecuteRuleNow(rule.id)}
+                            title={
+                              isSparplan
+                                ? 'Sparplan jetzt abrechnen'
+                                : 'Jetzt buchen'
+                            }
+                            aria-label={`${rule.title} jetzt ausführen`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#050814] text-slate-300 transition-colors hover:border-[#3B82F6] hover:text-white"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </li>
                     );
                   })}

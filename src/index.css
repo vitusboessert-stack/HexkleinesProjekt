@@ -13,12 +13,19 @@
     background-color: #05070b;
     color: #f8fafc;
     color-scheme: dark;
+    touch-action: manipulation;
   }
 
   body {
     background-color: #05070b;
     color: #f8fafc;
     overflow-x: hidden;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 
