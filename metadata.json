@@ -1,0 +1,6 @@
+{
+  "name": "Finanzstand — Minimalistischer Finanztracker",
+  "description": "Minimalistisches Finanz-Dashboard in Schwarz und Dunkelblau mit Haben-Ansicht, swipebarer Gesamtübersicht inklusive Bargeld sowie vollständiger Übersicht aller Ein- und Auskünfte.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
